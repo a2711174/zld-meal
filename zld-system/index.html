@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>張老爹雲端廚房|送收餐管理系統</title>
+<style>
+  :root{
+    --primary:#e96060; --primary-dark:#d34a4a; --bg:#faf3f0; --card:#ffffff;
+    --border:#eddcd6; --text:#3b3b3b; --muted:#9a8d88; --dark:#3b3b3b; --accent:#e8a33d;
+    --s-pending:#e8a33d; --s-delivering:#5b8db8; --s-delivered:#9b6bb3;
+    --s-done:#5aa86e; --s-cancel:#7f8c8d;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;background:var(--bg);color:var(--text);font-size:14px;}
+  header{background:var(--primary);color:#fff;padding:16px 24px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;}
+  header h1{font-size:20px;letter-spacing:1px;}
+  header .date{font-size:13px;opacity:.9;}
+  .container{max-width:1500px;margin:0 auto;padding:20px;}
+
+  /* 統計卡 */
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:20px;}
+  .stat{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px 16px;border-left:5px solid var(--primary);}
+  .stat .num{font-size:26px;font-weight:700;}
+  .stat .lbl{color:var(--muted);font-size:12px;margin-top:2px;}
+  .stat.c1{border-left-color:var(--s-pending);}
+  .stat.c2{border-left-color:var(--s-delivering);}
+  .stat.c3{border-left-color:var(--s-delivered);}
+  .stat.c4{border-left-color:var(--s-done);}
+  .stat.c5{border-left-color:#d35400;}
+
+  /* 工具列 */
+  .toolbar{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px 16px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px;}
+  .field{display:flex;flex-direction:column;gap:4px;}
+  .field label{font-size:12px;color:var(--muted);}
+  .field input,.field select{padding:0 10px;border:1px solid var(--border);border-radius:6px;font-size:13px;font-family:inherit;background:#fff;height:38px;}
+  .toolbar .field{width:160px;}
+  .toolbar .field input,.toolbar .field select{width:100%;}
+  .toolbar .btn{height:38px;padding:0 16px;}
+  .btn{padding:9px 16px;border:none;border-radius:6px;cursor:pointer;font-size:13px;font-family:inherit;font-weight:600;transition:.15s;}
+  .btn-primary{background:var(--primary);color:#fff;}
+  .btn-primary:hover{background:var(--primary-dark);}
+  .btn-ghost{background:#fff;border:1px solid var(--border);color:var(--text);}
+  .btn-ghost:hover{background:#f0ede7;}
+  .btn-sm{padding:4px 9px;font-size:12px;border-radius:5px;}
+  .btn-next{background:var(--s-delivering);color:#fff;}
+  .btn-edit{background:#f39c12;color:#fff;}
+  .btn-del{background:#c0392b;color:#fff;}
+  .spacer{flex:1;}
+
+  /* 表格 */
+  .table-wrap{background:var(--card);border:1px solid var(--border);border-radius:10px;overflow:auto;}
+  table{border-collapse:collapse;width:100%;min-width:1150px;}
+  thead th{background:#3b3b3b;color:#fff;padding:9px 10px;font-size:12.5px;white-space:nowrap;border:1px solid #555;position:sticky;top:0;}
+  thead tr.grp th{background:var(--primary);font-size:13px;letter-spacing:2px;}
+  tbody td{padding:8px 10px;border:1px solid var(--border);font-size:13px;white-space:nowrap;vertical-align:middle;}
+  tbody tr:nth-child(even){background:#faf8f4;}
+  tbody tr:hover{background:#f3ede2;}
+  td.wrap{white-space:normal;min-width:150px;max-width:240px;}
+  td.center,th.center{text-align:center;}
+  .badge{display:inline-block;padding:3px 10px;border-radius:20px;color:#fff;font-size:12px;font-weight:600;white-space:nowrap;}
+  .empty{padding:40px;text-align:center;color:var(--muted);}
+  .miss{color:#c0392b;font-weight:700;}
+  .ok{color:#27ae60;font-weight:700;}
+
+  /* 流程說明 */
+  .flow{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px 18px;margin-bottom:16px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;}
+  .flow .step{padding:5px 14px;border-radius:20px;color:#fff;font-weight:600;}
+  .flow .arrow{color:var(--muted);font-weight:700;}
+
+  /* Modal */
+  .overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;align-items:flex-start;justify-content:center;padding:30px 15px;overflow:auto;}
+  .overlay.show{display:flex;}
+  .modal{background:#fff;border-radius:12px;width:100%;max-width:760px;padding:22px 26px;box-shadow:0 10px 40px rgba(0,0,0,.25);}
+  .modal h2{font-size:17px;margin-bottom:16px;color:var(--primary);border-bottom:2px solid var(--border);padding-bottom:8px;}
+  .form-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;}
+  .form-grid select{padding:0 10px;border:1px solid var(--border);border-radius:6px;font-family:inherit;font-size:14px;background:#fff;width:100%;height:38px;}
+  .form-grid .full{grid-column:1/-1;}
+  .form-grid textarea{padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-family:inherit;font-size:13px;resize:vertical;min-height:52px;width:100%;}
+  fieldset{border:1px solid var(--border);border-radius:8px;padding:12px;grid-column:1/-1;}
+  legend{font-size:13px;font-weight:700;color:var(--primary);padding:0 6px;}
+  .bucket-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;}
+  .modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px;}
+  .req::after{content:" *";color:#c0392b;}
+  footer{text-align:center;color:var(--muted);font-size:12px;padding:16px;}
+  @media (max-width:600px){
+    .container{padding:12px;}
+    .toolbar .field{width:calc(50% - 5px);}
+    .form-grid{grid-template-columns:1fr;}
+    .modal{padding:16px;}
+    .overlay{padding:12px 8px;}
+    header h1{font-size:16px;}
+    .btn{min-height:42px;}
+  }
+  @media print{
+    header .no-print,.toolbar,.stats,footer,td.actions,th.actions{display:none!important;}
+    body{background:#fff;}
+    .table-wrap{border:none;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div style="display:flex;align-items:center;gap:14px">
+    <!-- 張老爹 雲端廚房 Logo -->
+    <svg width="54" height="54" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0">
+      <rect width="100" height="100" rx="20" fill="#e96060"/>
+      <rect x="22" y="14" width="50" height="20" rx="10" fill="#3b3b3b"/>
+      <path d="M60 32 L56 44 L70 34 Z" fill="#3b3b3b"/>
+      <text x="47" y="28.5" text-anchor="middle" fill="#fff" font-size="11" font-family="'Microsoft JhengHei','PingFang TC',sans-serif" font-weight="700" letter-spacing="1">雲端廚房</text>
+      <text x="44" y="70" text-anchor="middle" fill="#fff" font-size="24" font-family="'Microsoft JhengHei','PingFang TC',sans-serif" font-weight="700">張老爹</text>
+      <path d="M74 68 a7 7 0 0 0 14 0 Z" fill="#e8a33d"/>
+      <line x1="76" y1="60" x2="90" y2="64" stroke="#c0392b" stroke-width="2" stroke-linecap="round"/>
+      <line x1="76" y1="64" x2="90" y2="67" stroke="#c0392b" stroke-width="2" stroke-linecap="round"/>
+      <text x="50" y="88" text-anchor="middle" fill="#f7c8c8" font-size="8" font-family="sans-serif" letter-spacing="2">ZHANG LAO DIE</text>
+    </svg>
+    <h1>送收餐管理系統</h1>
+  </div>
+  <div class="date" id="todayLabel"></div>
+</header>
+
+<div class="container">
+
+  <!-- 流程指示 -->
+  <div class="flow">
+    <strong>作業流程:</strong>
+    <span class="step" style="background:var(--s-delivering)">① 配送中</span><span class="arrow">→</span>
+    <span class="step" style="background:var(--s-delivered)">② 已送達</span><span class="arrow">→</span>
+    <span class="step" style="background:var(--s-pending)">③ 待收桶</span><span class="arrow">→</span>
+    <span class="step" style="background:var(--s-done)">④ 已完成</span>
+  </div>
+
+  <!-- 統計 -->
+  <div class="stats">
+    <div class="stat"><div class="num" id="stToday">0</div><div class="lbl">今日訂單</div></div>
+    <div class="stat c2"><div class="num" id="stDelivering">0</div><div class="lbl">配送中</div></div>
+    <div class="stat c3"><div class="num" id="stDelivered">0</div><div class="lbl">已送達</div></div>
+    <div class="stat c1"><div class="num" id="stWaitCollect">0</div><div class="lbl">待收桶</div></div>
+    <div class="stat c4"><div class="num" id="stDone">0</div><div class="lbl">已完成</div></div>
+  </div>
+
+  <!-- 工具列 -->
+  <div class="toolbar">
+    <div class="field"><label>送餐日期</label><input type="date" id="fDate"></div>
+    <div class="field"><label>狀態</label>
+      <select id="fStatus">
+        <option value="">全部</option>
+        <option>配送中</option><option>已送達</option>
+        <option>待收桶</option><option>已完成</option>
+      </select>
+    </div>
+    <div class="field"><label>司機</label><select id="fDriver"><option value="">全部</option></select></div>
+    <div class="field"><label>搜尋</label><input type="text" id="fSearch" placeholder="訂單編號 / 客戶"></div>
+    <button class="btn btn-ghost" onclick="clearFilters()">清除篩選</button>
+    <div class="spacer"></div>
+    <button class="btn btn-ghost" onclick="exportCSV()">⬇ 匯出 CSV</button>
+    <button class="btn btn-ghost" onclick="window.print()">🖨 列印</button>
+    <button class="btn btn-primary" onclick="openForm()">＋ 新增訂單</button>
+  </div>
+
+  <!-- 主表格 -->
+  <div class="table-wrap">
+    <table id="mainTable">
+      <thead>
+        <tr class="grp">
+          <th colspan="5">訂單基本資料</th>
+          <th colspan="4">送餐作業</th>
+          <th colspan="3">收餐回收作業</th>
+          <th rowspan="2" class="center actions">操作</th>
+        </tr>
+        <tr>
+          <th>訂單編號</th><th>客戶名稱</th><th>送餐日期</th><th class="center">幾點送達</th><th class="center">幾點離開</th>
+          <th>司機</th><th class="center">狀態</th><th>實際送達</th><th>簽收人</th>
+          <th class="center">預計收餐</th><th>實際收餐</th><th>缺漏/破損記錄</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    <div class="empty" id="emptyMsg" style="display:none">目前沒有符合條件的訂單。點右上「＋ 新增訂單」開始登記。</div>
+  </div>
+</div>
+
+<!-- 新增/編輯訂單 Modal -->
+<div class="overlay" id="formOverlay">
+  <div class="modal">
+    <h2 id="formTitle">新增訂單</h2>
+    <div class="form-grid">
+      <div class="field"><label>訂單編號</label><input type="text" id="inId" readonly style="background:#f0ede7"></div>
+      <div class="field"><label class="req">客戶名稱</label><select id="inCustomer"></select></div>
+      <div class="field"><label class="req">送餐日期</label>
+        <div style="display:flex;gap:6px">
+          <select id="inMonth"></select>
+          <select id="inDay"></select>
+        </div>
+      </div>
+      <div class="field"><label>預計收餐時間</label><select id="inPlanCollect"></select></div>
+      <div class="field"><label class="req">幾點送達</label><select id="inArrive"></select></div>
+      <div class="field"><label class="req">幾點離開</label><select id="inLeave"></select></div>
+      <div class="field"><label class="req">負責司機</label><select id="inDriver"></select></div>
+      <div class="field full"><label>備註</label><textarea id="inNote"></textarea></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeForm()">取消</button>
+      <button class="btn btn-primary" onclick="saveForm()">儲存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 送達簽收 Modal -->
+<div class="overlay" id="deliverOverlay">
+  <div class="modal" style="max-width:420px">
+    <h2>確認送達・客戶簽收</h2>
+    <div class="form-grid">
+      <div class="field full"><label>實際送達時間</label><input type="datetime-local" id="dvTime"></div>
+      <div class="field full"><label class="req">簽收人</label><input type="text" id="dvSigner" placeholder="客戶簽收人姓名"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="hide('deliverOverlay')">取消</button>
+      <button class="btn btn-primary" onclick="confirmDeliver()">確認送達</button>
+    </div>
+  </div>
+</div>
+
+<!-- 收桶 Modal -->
+<div class="overlay" id="collectOverlay">
+  <div class="modal" style="max-width:460px">
+    <h2>收桶回收登記</h2>
+    <div class="form-grid">
+      <div class="field full"><label>實際收桶時間</label><input type="datetime-local" id="clTime"></div>
+      <div class="field full"><label>缺漏 / 破損記錄</label><textarea id="clMissing" placeholder="例:湯桶缺1個、菜桶蓋破損"></textarea></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="hide('collectOverlay')">取消</button>
+      <button class="btn btn-primary" onclick="confirmCollect()">完成收桶</button>
+    </div>
+  </div>
+</div>
+
+<footer>張老爹雲端廚房|送收餐管理系統 — 資料儲存於本機瀏覽器(localStorage),請定期匯出 CSV 備份。</footer>
+
+<script>
+const KEY='bucket_meal_orders_v1';
+const CUSTOMERS=['頂騏 四廠','頂騏 三廠','頂騏 二廠','統程','茂霖','旭輝','正美','富立','台江','光洋科'];
+const DRIVERS=['小牛','茹茹｜張嘻嘻','靜林','弘翊','巧伶','邱祥','珊'];
+const STATUS={D:'配送中',A:'已送達',W:'待收桶',F:'已完成'};
+const COLOR={'配送中':'var(--s-delivering)','已送達':'var(--s-delivered)','待收桶':'var(--s-pending)','已完成':'var(--s-done)'};
+let orders=load(), editingId=null, actionId=null;
+
+function load(){
+  try{
+    const arr=JSON.parse(localStorage.getItem(KEY))||[];
+    /* 舊資料狀態轉換 */
+    const map={'待配送':'配送中','已送達・待收桶':'待收桶','已取消':'已完成'};
+    arr.forEach(o=>{if(map[o.status])o.status=map[o.status];});
+    return arr;
+  }catch(e){return[]}
+}
+function save(){localStorage.setItem(KEY,JSON.stringify(orders));}
+function todayStr(){const d=new Date();return d.toISOString().slice(0,10);}
+function nowLocal(){const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);}
+function fmt(dt){return dt?dt.replace('T',' '):'—';}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+/* 產生 06:00–22:00 每 30 分鐘的時間下拉選項 */
+/* 產生月/日下拉選項(年份固定為今年) */
+function daysInMonth(m){return new Date(new Date().getFullYear(),m,0).getDate();}
+function buildDateSelects(dateStr){
+  const now=new Date();
+  const parts=dateStr?dateStr.split('-').map(Number):[now.getFullYear(),now.getMonth()+1,now.getDate()];
+  const cm=parts[1], cd=parts[2];
+  $('inMonth').innerHTML=Array.from({length:12},(_,i)=>i+1).map(m=>`<option value="${m}"${m===cm?' selected':''}>${m} 月</option>`).join('');
+  buildDaySelect(cm,cd);
+}
+function buildDaySelect(m,selected){
+  const n=daysInMonth(m);
+  $('inDay').innerHTML=Array.from({length:n},(_,i)=>i+1).map(d=>`<option value="${d}"${d===selected?' selected':''}>${d} 日</option>`).join('');
+}
+function onDatePartChange(){
+  const m=+$('inMonth').value,d=Math.min(+$('inDay').value||1,daysInMonth(m));
+  buildDaySelect(m,d);
+}
+/* 產生時間下拉選項:startH:startM ~ endH:endM,每 15 分鐘一格 */
+function buildTimeOptions(sel,selected,startH,startM,endH,endM){
+  let html='<option value="">— 請選擇 —</option>';
+  for(let t=startH*60+startM;t<=endH*60+endM;t+=15){
+    const s=String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');
+    html+=`<option${s===selected?' selected':''}>${s}</option>`;
+  }
+  sel.innerHTML=html;
+}
+function buildListOptions(sel,list,selected){
+  sel.innerHTML='<option value="">— 請選擇 —</option>'+list.map(v=>`<option${v===selected?' selected':''}>${esc(v)}</option>`).join('');
+}
+function genId(){
+  const d=todayStr().replace(/-/g,'');
+  const n=orders.filter(o=>o.id.includes(d)).length+1;
+  return 'T'+d+'-'+String(n).padStart(3,'0');
+}
+function show(id){document.getElementById(id).classList.add('show');}
+function hide(id){document.getElementById(id).classList.remove('show');}
+const $=id=>document.getElementById(id);
+
+/* ===== 表單 ===== */
+function openForm(id){
+  editingId=id||null;
+  $('formTitle').textContent=id?'編輯訂單':'新增訂單';
+  const o=id?orders.find(x=>x.id===id):null;
+  const v=function(k){return (o&&o[k])||'';};
+  $('inId').value=o?o.id:genId();
+  buildListOptions($('inCustomer'),CUSTOMERS,v('customer'));
+  buildDateSelects(v('date')||todayStr());
+  buildTimeOptions($('inArrive'),v('arrive'),10,30,12,0);
+  buildTimeOptions($('inLeave'),v('leave'),10,30,12,0);
+  buildTimeOptions($('inPlanCollect'),v('planCollect'),12,0,15,0);
+  buildListOptions($('inDriver'),DRIVERS,v('driver'));
+  $('inNote').value=v('note');
+  show('formOverlay');
+}
+function closeForm(){hide('formOverlay');}
+function saveForm(){
+  const customer=$('inCustomer').value, driver=$('inDriver').value;
+  const date=new Date().getFullYear()+'-'+String($('inMonth').value).padStart(2,'0')+'-'+String($('inDay').value).padStart(2,'0');
+  const arrive=$('inArrive').value, leave=$('inLeave').value;
+  if(!customer||!arrive||!leave||!driver){alert('請填寫必填欄位:客戶名稱、幾點送達、幾點離開、負責司機');return;}
+  if(leave<=arrive){alert('「幾點離開」必須晚於「幾點送達」');return;}
+  const data={
+    customer,date,arrive,leave,driver,
+    planCollect:$('inPlanCollect').value,
+    note:$('inNote').value.trim()
+  };
+  if(editingId){
+    Object.assign(orders.find(x=>x.id===editingId),data);
+  }else{
+    orders.push(Object.assign({id:$('inId').value,status:STATUS.D,deliveredAt:'',signer:'',collectedAt:'',missing:''},data));
+  }
+  save();closeForm();render();
+}
+
+/* ===== 狀態流轉 ===== */
+function advance(id){
+  const o=orders.find(x=>x.id===id);
+  if(o.status===STATUS.D){actionId=id;$('dvTime').value=nowLocal();$('dvSigner').value='';show('deliverOverlay');}
+  else if(o.status===STATUS.A){o.status=STATUS.W;save();render();}
+  else if(o.status===STATUS.W){
+    actionId=id;$('clTime').value=nowLocal();
+    $('clMissing').value='';show('collectOverlay');
+  }
+}
+function confirmDeliver(){
+  const signer=$('dvSigner').value.trim();
+  if(!signer){alert('請填寫簽收人');return;}
+  const o=orders.find(x=>x.id===actionId);
+  o.status=STATUS.A;o.deliveredAt=$('dvTime').value;o.signer=signer;
+  save();hide('deliverOverlay');render();
+}
+function confirmCollect(){
+  const o=orders.find(x=>x.id===actionId);
+  o.status=STATUS.F;o.collectedAt=$('clTime').value;o.missing=$('clMissing').value.trim();
+  save();hide('collectOverlay');render();
+}
+function delOrder(id){
+  if(!confirm('確定刪除訂單 '+id+'?此動作無法復原。'))return;
+  orders=orders.filter(x=>x.id!==id);save();render();
+}
+
+/* ===== 篩選與渲染 ===== */
+function clearFilters(){$('fDate').value='';$('fStatus').value='';$('fDriver').value='';$('fSearch').value='';render();}
+function filtered(){
+  const d=$('fDate').value,s=$('fStatus').value,dr=$('fDriver').value,q=$('fSearch').value.trim().toLowerCase();
+  return orders.filter(o=>
+    (!d||o.date===d)&&(!s||o.status===s)&&(!dr||o.driver===dr)&&
+    (!q||[o.id,o.customer].join(' ').toLowerCase().includes(q))
+  ).sort((a,b)=>(b.date+(b.arrive||'')).localeCompare(a.date+(a.arrive||''))||b.id.localeCompare(a.id));
+}
+function nextLabel(st){
+  return st===STATUS.D?'送達簽收':st===STATUS.A?'轉待收桶':st===STATUS.W?'收桶登記':null;
+}
+function render(){
+  /* 司機下拉 */
+  const fv=$('fDriver').value;
+  $('fDriver').innerHTML='<option value="">全部</option>'+DRIVERS.map(d=>`<option${fv===d?' selected':''}>${esc(d)}</option>`).join('');
+
+  /* 統計 */
+  const t=todayStr();
+  $('stToday').textContent=orders.filter(o=>o.date===t).length;
+  $('stDelivering').textContent=orders.filter(o=>o.status===STATUS.D).length;
+  $('stDelivered').textContent=orders.filter(o=>o.status===STATUS.A).length;
+  $('stWaitCollect').textContent=orders.filter(o=>o.status===STATUS.W).length;
+  $('stDone').textContent=orders.filter(o=>o.status===STATUS.F).length;
+
+  /* 表格 */
+  const rows=filtered();
+  $('emptyMsg').style.display=rows.length?'none':'block';
+  $('tbody').innerHTML=rows.map(o=>{
+    const nb=nextLabel(o.status);
+    const md=o.date?(+o.date.split('-')[1])+' 月 '+(+o.date.split('-')[2])+' 日':'—';
+    return `<tr>
+      <td><strong>${esc(o.id)}</strong></td>
+      <td>${esc(o.customer)}</td>
+      <td>${md}</td>
+      <td class="center"><strong>${esc(o.arrive)||'—'}</strong></td>
+      <td class="center"><strong>${esc(o.leave)||'—'}</strong></td>
+      <td>${esc(o.driver)||'—'}</td>
+      <td class="center"><span class="badge" style="background:${COLOR[o.status]}">${o.status}</span></td>
+      <td>${fmt(o.deliveredAt)}</td>
+      <td>${esc(o.signer)||'—'}</td>
+      <td class="center">${esc(o.planCollect)||'—'}</td>
+      <td>${fmt(o.collectedAt)}</td>
+      <td class="wrap">${esc(o.missing)||'—'}</td>
+      <td class="center actions" style="white-space:nowrap">
+        ${nb?`<button class="btn btn-sm btn-next" onclick="advance('${o.id}')">${nb}</button>`:''}
+        <button class="btn btn-sm btn-edit" onclick="openForm('${o.id}')">編輯</button>
+        <button class="btn btn-sm btn-del" onclick="delOrder('${o.id}')">刪除</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+/* ===== 匯出 CSV ===== */
+function exportCSV(){
+  const head=['訂單編號','客戶名稱','送餐日期','幾點送達','幾點離開','司機','狀態','實際送達','簽收人','預計收餐','實際收餐','缺漏破損記錄','備註'];
+  const lines=[head.join(',')].concat(filtered().map(o=>[
+    o.id,o.customer,o.date,o.arrive,o.leave,
+    o.driver,o.status,fmt(o.deliveredAt),o.signer,o.planCollect,fmt(o.collectedAt),
+    o.missing,o.note
+  ].map(v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"').join(',')));
+  const blob=new Blob(['﻿'+lines.join('\n')],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download='桶餐訂單_'+todayStr()+'.csv';a.click();
+}
+
+/* ===== 初始化 ===== */
+document.querySelectorAll('.overlay').forEach(ov=>ov.addEventListener('click',e=>{if(e.target===ov)ov.classList.remove('show');}));
+['fDate','fStatus','fDriver'].forEach(id=>$(id).addEventListener('change',render));
+$('inMonth').addEventListener('change',onDatePartChange);
+$('fSearch').addEventListener('input',render);
+$('todayLabel').textContent='今天:'+new Date().toLocaleDateString('zh-TW',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
+render();
+</script>
+</body>
+</html>
