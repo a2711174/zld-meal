@@ -170,9 +170,9 @@
           <th rowspan="2" class="center actions">操作</th>
         </tr>
         <tr>
-          <th>訂單編號</th><th>客戶名稱</th><th>送餐日期</th><th class="center">幾點送達</th><th class="center">幾點離開</th>
+          <th>訂單編號</th><th>客戶名稱</th><th>送餐日期</th><th class="center">送餐|預計</th><th class="center">送餐|實際</th>
           <th>司機</th><th class="center">狀態</th><th>實際送達</th><th>簽收人</th>
-          <th class="center">預計收餐</th><th>實際收餐</th><th>缺漏/破損記錄</th>
+          <th class="center">收餐|預計</th><th class="center">收餐|實際</th><th>缺漏/破損記錄</th>
         </tr>
       </thead>
       <tbody id="tbody"></tbody>
@@ -194,10 +194,11 @@
           <select id="inDay"></select>
         </div>
       </div>
-      <div class="field"><label>預計收餐時間</label><select id="inPlanCollect"></select></div>
-      <div class="field"><label class="req">幾點送達</label><select id="inArrive"></select></div>
-      <div class="field"><label class="req">幾點離開</label><select id="inLeave"></select></div>
       <div class="field"><label class="req">負責司機</label><select id="inDriver"></select></div>
+      <div class="field"><label class="req">送餐|預計時間</label><select id="inArrive"></select></div>
+      <div class="field"><label>送餐|實際時間</label><select id="inLeave"></select></div>
+      <div class="field"><label>收餐|預計時間</label><select id="inPlanCollect"></select></div>
+      <div class="field"><label>收餐|實際時間</label><select id="inCollectActual"></select></div>
       <div class="field full"><label>備註</label><textarea id="inNote"></textarea></div>
     </div>
     <div class="modal-actions">
@@ -225,9 +226,9 @@
 <!-- 收桶 Modal -->
 <div class="overlay" id="collectOverlay">
   <div class="modal" style="max-width:460px">
-    <h2>收桶回收登記</h2>
+    <h2>收餐回收登記</h2>
     <div class="form-grid">
-      <div class="field full"><label>實際收桶時間</label><input type="datetime-local" id="clTime"></div>
+      <div class="field full"><label>收餐|實際時間</label><select id="clTime"></select></div>
       <div class="field full"><label>缺漏 / 破損記錄</label><textarea id="clMissing" placeholder="例:湯桶缺1個、菜桶蓋破損"></textarea></div>
     </div>
     <div class="modal-actions">
@@ -312,6 +313,7 @@ function openForm(id){
   buildTimeOptions($('inArrive'),v('arrive'),10,30,12,0);
   buildTimeOptions($('inLeave'),v('leave'),10,30,12,0);
   buildTimeOptions($('inPlanCollect'),v('planCollect'),12,0,15,0);
+  buildTimeOptions($('inCollectActual'),v('collectActual'),12,0,15,0);
   buildListOptions($('inDriver'),DRIVERS,v('driver'));
   $('inNote').value=v('note');
   show('formOverlay');
@@ -320,18 +322,19 @@ function closeForm(){hide('formOverlay');}
 function saveForm(){
   const customer=$('inCustomer').value, driver=$('inDriver').value;
   const date=new Date().getFullYear()+'-'+String($('inMonth').value).padStart(2,'0')+'-'+String($('inDay').value).padStart(2,'0');
-  const arrive=$('inArrive').value, leave=$('inLeave').value;
-  if(!customer||!arrive||!leave||!driver){alert('請填寫必填欄位:客戶名稱、幾點送達、幾點離開、負責司機');return;}
-  if(leave<=arrive){alert('「幾點離開」必須晚於「幾點送達」');return;}
+  const arrive=$('inArrive').value;
+  if(!customer||!arrive||!driver){alert('請填寫必填欄位:客戶名稱、送餐|預計時間、負責司機');return;}
   const data={
-    customer,date,arrive,leave,driver,
+    customer:customer,date:date,arrive:arrive,driver:driver,
+    leave:$('inLeave').value,
     planCollect:$('inPlanCollect').value,
+    collectActual:$('inCollectActual').value,
     note:$('inNote').value.trim()
   };
   if(editingId){
     Object.assign(orders.find(x=>x.id===editingId),data);
   }else{
-    orders.push(Object.assign({id:$('inId').value,status:STATUS.D,deliveredAt:'',signer:'',collectedAt:'',missing:''},data));
+    orders.push(Object.assign({id:$('inId').value,status:STATUS.D,deliveredAt:'',signer:'',missing:''},data));
   }
   save();closeForm();render();
 }
@@ -342,7 +345,8 @@ function advance(id){
   if(o.status===STATUS.D){actionId=id;$('dvTime').value=nowLocal();$('dvSigner').value='';show('deliverOverlay');}
   else if(o.status===STATUS.A){o.status=STATUS.W;save();render();}
   else if(o.status===STATUS.W){
-    actionId=id;$('clTime').value=nowLocal();
+    actionId=id;
+    buildTimeOptions($('clTime'),o.collectActual||'',12,0,15,0);
     $('clMissing').value='';show('collectOverlay');
   }
 }
@@ -355,7 +359,7 @@ function confirmDeliver(){
 }
 function confirmCollect(){
   const o=orders.find(x=>x.id===actionId);
-  o.status=STATUS.F;o.collectedAt=$('clTime').value;o.missing=$('clMissing').value.trim();
+  o.status=STATUS.F;o.collectActual=$('clTime').value;o.missing=$('clMissing').value.trim();
   save();hide('collectOverlay');render();
 }
 function delOrder(id){
@@ -405,7 +409,7 @@ function render(){
       <td>${fmt(o.deliveredAt)}</td>
       <td>${esc(o.signer)||'—'}</td>
       <td class="center">${esc(o.planCollect)||'—'}</td>
-      <td>${fmt(o.collectedAt)}</td>
+      <td class="center">${esc(o.collectActual)||'—'}</td>
       <td class="wrap">${esc(o.missing)||'—'}</td>
       <td class="center actions" style="white-space:nowrap">
         ${nb?`<button class="btn btn-sm btn-next" onclick="advance('${o.id}')">${nb}</button>`:''}
@@ -418,10 +422,10 @@ function render(){
 
 /* ===== 匯出 CSV ===== */
 function exportCSV(){
-  const head=['訂單編號','客戶名稱','送餐日期','幾點送達','幾點離開','司機','狀態','實際送達','簽收人','預計收餐','實際收餐','缺漏破損記錄','備註'];
+  const head=['訂單編號','客戶名稱','送餐日期','送餐預計','送餐實際','司機','狀態','實際送達','簽收人','收餐預計','收餐實際','缺漏破損記錄','備註'];
   const lines=[head.join(',')].concat(filtered().map(o=>[
     o.id,o.customer,o.date,o.arrive,o.leave,
-    o.driver,o.status,fmt(o.deliveredAt),o.signer,o.planCollect,fmt(o.collectedAt),
+    o.driver,o.status,fmt(o.deliveredAt),o.signer,o.planCollect,o.collectActual,
     o.missing,o.note
   ].map(v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"').join(',')));
   const blob=new Blob(['﻿'+lines.join('\n')],{type:'text/csv;charset=utf-8'});
